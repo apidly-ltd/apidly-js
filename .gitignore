@@ -1,0 +1,9 @@
+node_modules/
+dist/
+types/
+*.tgz
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+coverage/
