@@ -52,7 +52,8 @@
     "types",
     "dist/cjs",
     "dist/node",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "scripts": {
     "build": "npm run build:types && npm run build:cjs",
