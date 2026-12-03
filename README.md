@@ -1,5 +1,12 @@
 # @apidly/sdk
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![CI](https://github.com/apidly-ltd/apidly-js/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-js/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6?logo=typescript&logoColor=white)
+[![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
+
+Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
+
 JavaScript client for the Apidly Cloud API: servers, templates, SSH keys, secrets, billing, webhooks and server groups. ES module with a CommonJS build, `fetch`-based, typed, no dependencies. Needs Node 18 or newer, or any runtime with `fetch` (browsers, workers, Deno, Bun). Both `import { Apidly } from "@apidly/sdk"` and `const { Apidly } = require("@apidly/sdk")` work on every supported Node version, with types for both. On Node the two load the same copy of the code, so `err instanceof ApiError` holds whichever way your code and its libraries loaded the package.
 
 Not on the npm registry yet; install it from apidly.com (checksums and the version list are in the [SDK docs](https://apidly.com/docs/sdks); what changed in each release is in the [changelog](https://apidly.com/changelog)). The package keeps its name, so imports stay `@apidly/sdk`.
@@ -138,6 +145,14 @@ const ok = verifyWebhookRequest(rawBody, req.headers, process.env.APIDLY_WEBHOOK
 ## Install from a registry
 
 Once the first release is on the registry: `npm install @apidly/sdk`. Until then use the self-hosted download described above.
+
+## Examples
+
+The [`examples/`](./examples) folder has quickstart, launching a priced server, a serverless endpoint, a webhook receiver, pagination and errors. Full documentation: https://apidly.com/docs.
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md) and https://apidly.com/changelog.
 
 ## Links
 
