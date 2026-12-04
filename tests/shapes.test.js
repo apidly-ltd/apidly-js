@@ -137,6 +137,64 @@ describe("typedefs match the OpenAPI snapshot", () => {
     expect(problems).toEqual([]);
   });
 
+  it("a key the schema requires is not optional, and enums match", () => {
+    /** @type {Record<string, string>} */
+    const aliases = {};
+    for (const m of source.matchAll(
+      /@typedef \{((?:"[^"]+"(?: \| )?)+)\} (\w+)/g
+    )) {
+      aliases[/** @type {string} */ (m[2])] = /** @type {string} */ (m[1]);
+    }
+    /** @type {Record<string, string>} */
+    const pointers = { ...SUBSET, ...EXACT };
+    /** @type {string[]} */
+    const problems = [];
+    for (const block of source.match(/\/\*\*[\s\S]*?\*\//g) ?? []) {
+      const name = block.match(/@typedef \{object\} (\w+)/)?.[1];
+      const pointer =
+        name &&
+        (pointers[name] ?? (spec.components.schemas[name] ? name : undefined));
+      // EndpointModelCache is both the request and the answer (`enabled: false` has no other keys).
+      if (
+        !(name && pointer) ||
+        UNCHECKED.has(name) ||
+        name === "EndpointModelCache"
+      ) {
+        continue;
+      }
+      const schema = at(pointer);
+      const target = schema.$ref ? at(schema.$ref.slice(1)) : schema;
+      const required = new Set(target.required ?? []);
+      for (const m of block.matchAll(
+        /@property \{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\} (\[)?(\w+)/g
+      )) {
+        const [, type, optional, key] = m;
+        if (optional && required.has(key)) {
+          problems.push(`${name}.${key}: optional, but the schema requires it`);
+        }
+        const values = target.properties?.[key]?.enum;
+        if (values && type) {
+          const bare = type.replace(/ \| null$/, "").trim();
+          const literal = aliases[bare] ?? bare;
+          const have = [...literal.matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+          if (
+            have.length &&
+            JSON.stringify([...new Set(have)].sort()) !==
+              JSON.stringify(
+                values
+                  .filter((/** @type {unknown} */ v) => v !== null)
+                  .map(String)
+                  .sort()
+              )
+          ) {
+            problems.push(`${name}.${key}: enum differs (${type})`);
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("every schema of the document has a typedef", () => {
     const have = new Set(typedefs().keys());
     const mapped = new Set(

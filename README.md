@@ -17,9 +17,9 @@ Install it from apidly.com (checksums and the version list are in the [SDK docs]
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-sdk-0.1.53.tgz
-grep -F apidly-sdk-0.1.53.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install ./apidly-sdk-0.1.53.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-sdk-0.1.54.tgz
+grep -F apidly-sdk-0.1.54.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install ./apidly-sdk-0.1.54.tgz
 ```
 
 ## Quick start
@@ -63,8 +63,7 @@ Create an API key in the console under **API keys**. The key's scope (`read`, `s
 | `apiKeys` | `list`, `create`, `revoke` |
 | `webhooks` | `list`, `create`, `delete`, `listDeliveries` |
 | `groups` | `list`, `create`, `get`, `update`, `delete`, `pause`, `resume` |
-| `reservations`, `volumes`, `transfers` | `list`, `iter` (volumes also `offers`, `create`, `get`, `delete`; transfers also `start`, `get`, `cancel`, `listSchedules`, `iterSchedules`, `createSchedule`, `deleteSchedule`) |
-| `cloudConnections` | `list`, `iter`, `create`, `delete` |
+| `volumes`, `transfers` | `list`, `iter` (volumes also `offers`, `create`, `get`, `delete`; transfers also `start`, `get`, `cancel`) |
 | `referrals` | `get` |
 | `endpoints` | `list`, `create`, `get`, `update`, `delete`, `pause`, `resume`, `metrics`, `proxyGet`, `proxy`, `openai`, `openaiGet`, `listJobs`, `createJob`, `getJob`, `waitJob`, `cancelJob`, `retryJob`, `purgeJobs`, `health`, `listRequests` |
 
