@@ -13,11 +13,11 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [0.1.54]
 
-- Synced with the Apidly monorepo (0.1.53 to 0.1.54): wording fixes in the type docs, response fields the API always returns are no longer optional, refreshed OpenAPI snapshot.
+- wording fixes in the type docs, response fields the API always returns are no longer optional, refreshed OpenAPI snapshot.
 
 ## [0.1.53]
 
-- Synced with the Apidly monorepo (0.1.51 to 0.1.53): `client.functions` and function helpers, `verifyStandardWebhook` and `verifyWebhookRequest` (Standard Webhooks headers, legacy fallback), Idempotency-Key on creating requests, public plans `min_vram` filter, refreshed OpenAPI snapshot.
+- `client.functions` and function helpers, `verifyStandardWebhook` and `verifyWebhookRequest` (Standard Webhooks headers, legacy fallback), Idempotency-Key on creating requests, public plans `min_vram` filter, refreshed OpenAPI snapshot.
 
 ## [0.1.51]
 
