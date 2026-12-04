@@ -17,9 +17,9 @@ Install it from apidly.com (checksums and the version list are in the [SDK docs]
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-sdk-0.1.57.tgz
-grep -F apidly-sdk-0.1.57.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install ./apidly-sdk-0.1.57.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-sdk-0.1.58.tgz
+grep -F apidly-sdk-0.1.58.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install ./apidly-sdk-0.1.58.tgz
 ```
 
 ## Quick start

@@ -1,6 +1,6 @@
 {
   "name": "@apidly/sdk",
-  "version": "0.1.57",
+  "version": "0.1.58",
   "description": "JavaScript client for the Apidly API: servers, templates, SSH keys, billing, webhooks and groups. No dependencies.",
   "keywords": [
     "gpu",
