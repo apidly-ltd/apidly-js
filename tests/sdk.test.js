@@ -648,7 +648,7 @@ describe("errors", () => {
       const err = await client(
         () => ({
           status: 409,
-          body: { error: { code, message: "The rental period ended." } },
+          body: { error: { code, message: "The availability period ended." } },
         }),
         { maxRetries: 0 }
       )

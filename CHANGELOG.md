@@ -7,6 +7,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 - Documentation: contributing guide (bug reports, proposing changes, coding style, test policy), status note and CodeQL / OpenSSF Scorecard badges in the README.
 
+## [0.1.53]
+
+- Synced with the Apidly monorepo (0.1.51 to 0.1.53): `client.functions` and function helpers, `verifyStandardWebhook` and `verifyWebhookRequest` (Standard Webhooks headers, legacy fallback), Idempotency-Key on creating requests, OpenAI-compatible Model API options, public plans `min_vram` filter, refreshed OpenAPI snapshot.
+
 ## [0.1.51]
 
 - Initial public release of the source in this repository (Apidly JavaScript SDK), licensed under the Apache License 2.0.
