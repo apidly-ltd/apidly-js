@@ -9,7 +9,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [0.1.53]
 
-- Synced with the Apidly monorepo (0.1.51 to 0.1.53): `client.functions` and function helpers, `verifyStandardWebhook` and `verifyWebhookRequest` (Standard Webhooks headers, legacy fallback), Idempotency-Key on creating requests, OpenAI-compatible Model API options, public plans `min_vram` filter, refreshed OpenAPI snapshot.
+- Synced with the Apidly monorepo (0.1.51 to 0.1.53): `client.functions` and function helpers, `verifyStandardWebhook` and `verifyWebhookRequest` (Standard Webhooks headers, legacy fallback), Idempotency-Key on creating requests, public plans `min_vram` filter, refreshed OpenAPI snapshot.
 
 ## [0.1.51]
 
