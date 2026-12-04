@@ -1,7 +1,7 @@
 {
   "name": "@apidly/sdk",
   "version": "0.1.56",
-  "description": "JavaScript client for the Apidly Cloud API: servers, templates, SSH keys, billing, webhooks and groups. No dependencies.",
+  "description": "JavaScript client for the Apidly API: servers, templates, SSH keys, billing, webhooks and groups. No dependencies.",
   "keywords": [
     "gpu",
     "ai",
