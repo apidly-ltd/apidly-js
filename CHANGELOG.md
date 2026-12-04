@@ -7,6 +7,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 - Documentation: contributing guide (bug reports, proposing changes, coding style, test policy), status note and CodeQL / OpenSSF Scorecard badges in the README.
 
+## [0.1.56]
+
+- Clearer wording in the type documentation.
+
 ## [0.1.54]
 
 - Synced with the Apidly monorepo (0.1.53 to 0.1.54): wording fixes in the type docs, response fields the API always returns are no longer optional, refreshed OpenAPI snapshot.
