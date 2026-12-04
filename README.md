@@ -2,14 +2,18 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![CI](https://github.com/apidly-ltd/apidly-js/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-js/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/apidly-ltd/apidly-js/actions/workflows/codeql.yml/badge.svg)](https://github.com/apidly-ltd/apidly-js/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apidly-ltd/apidly-js/badge)](https://securityscorecards.dev/viewer/?uri=github.com/apidly-ltd/apidly-js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6?logo=typescript&logoColor=white)
 [![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
+
+> **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
 
 JavaScript client for the Apidly Cloud API: servers, templates, SSH keys, secrets, billing, webhooks and server groups. ES module with a CommonJS build, `fetch`-based, typed, no dependencies. Needs Node 18 or newer, or any runtime with `fetch` (browsers, workers, Deno, Bun). Both `import { Apidly } from "@apidly/sdk"` and `const { Apidly } = require("@apidly/sdk")` work on every supported Node version, with types for both. On Node the two load the same copy of the code, so `err instanceof ApiError` holds whichever way your code and its libraries loaded the package.
 
-Not on the npm registry yet; install it from apidly.com (checksums and the version list are in the [SDK docs](https://apidly.com/docs/sdks); what changed in each release is in the [changelog](https://apidly.com/changelog)). The package keeps its name, so imports stay `@apidly/sdk`.
+Install it from apidly.com (checksums and the version list are in the [SDK docs](https://apidly.com/docs/sdks); what changed in each release is in the [changelog](https://apidly.com/changelog)). The package keeps its name, so imports stay `@apidly/sdk`.
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
@@ -141,10 +145,6 @@ const ok = verifyWebhookRequest(rawBody, req.headers, process.env.APIDLY_WEBHOOK
 ## Options
 
 `new Apidly({ apiKey, baseUrl, fetch, maxRetries, timeoutMs })`. The key is readable as `apidly.apiKey` but left out of `console.log`, `util.inspect` and `JSON.stringify` of the client, and no error message contains it. A client holds no connection or state between calls, so one instance can be shared and needs no closing. `apiKey` defaults to `APIDLY_API_KEY`. `baseUrl` defaults to `APIDLY_API_URL`, then the constant `DEFAULT_BASE_URL` in `src/constants.js`.
-
-## Install from a registry
-
-Once the first release is on the registry: `npm install @apidly/sdk`. Until then use the self-hosted download described above.
 
 ## Examples
 
