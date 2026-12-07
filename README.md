@@ -11,6 +11,8 @@
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
+![Apidly: build, deploy and serve AI. CLI, SDKs, MCP server and Terraform provider](./docs/apidly-banner.png)
+
 JavaScript client for the Apidly API: servers, templates, SSH keys, secrets, billing, webhooks and server groups. ES module with a CommonJS build, `fetch`-based, typed, no dependencies. Needs Node 18 or newer, or any runtime with `fetch` (browsers, workers, Deno, Bun). Both `import { Apidly } from "@apidly/sdk"` and `const { Apidly } = require("@apidly/sdk")` work on every supported Node version, with types for both. On Node the two load the same copy of the code, so `err instanceof ApiError` holds whichever way your code and its libraries loaded the package.
 
 Install it from apidly.com (checksums and the version list are in the [SDK docs](https://apidly.com/docs/sdks); what changed in each release is in the [changelog](https://apidly.com/changelog)). The package keeps its name, so imports stay `@apidly/sdk`.
