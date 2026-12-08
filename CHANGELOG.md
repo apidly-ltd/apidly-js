@@ -10,6 +10,8 @@ Release notes for every published build are also on https://apidly.com/changelog
 - A refused launch because of a spending limit is now easy to recognise: `isLimitError` and `limitKind` (key, member, budget, spending or balance) on the error, and a message that says which limit was reached and where to raise it. Limit errors are never retried.
 - `GET /me` types document the key's and member's own spending limit and use.
 - Wording: host instead of machine in descriptions.
+- JSDoc: `quickstart([goal])` documents the goal as optional.
+- OpenAPI snapshot refreshed (endpoint monthly cap description).
 
 ## [0.1.58] - 2026-12-04
 
