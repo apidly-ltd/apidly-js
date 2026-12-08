@@ -50,7 +50,7 @@ Create an API key in the console under **API keys**. The key's scope (`read`, `s
 
 | Resource | Methods |
 | --- | --- |
-| `apidly.me()`, `apidly.openapi()` | The organization, key and wallet; the OpenAPI document. |
+| `apidly.me()`, `apidly.getSpendStatus()`, `apidly.openapi()` | The organization, key and wallet; the room left to spend (key, member, budget, balance); the OpenAPI document. |
 | `team` | `listMembers`, `iterMembers`, `listRoles`, `listInvitations`, `iterInvitations`, `invite`, `revokeInvitation`, `updateMember`, `removeMember` |
 | `plans`, `gpus`, `regions` | `list`, `iter`; `plans.history` |
 | `templates` | `list`, `iter`, `get`, `create`, `update`, `delete`, `share`, `unshare` (`{ shareId }` revokes one link) |
@@ -80,6 +80,18 @@ for await (const server of apidly.servers.iter({ includeDestroyed: true })) {
 Pass `{ cursor }` (the `nextCursor` of an earlier page) to an `iter*` to resume a walk there.
 
 For an endpoint the typed methods do not cover yet: `apidly.request("GET", "/something", { query: { ... } })`.
+
+## Check the budget
+
+`getSpendStatus()` reads this key's monthly limit and use, its member's, the organization's monthly budget and the balance in one call, in the shape of the `get_spend_status` tool of the MCP server. Every amount is a number in US dollars (`leftUsd`) and a string of micros (`leftMicros`); `leftUsd` is `null` when there is no limit, and a part the key may not read is `{ known: false, reason }`, never shown as unlimited. Limits are checked about every minute; once a limit is reached, new launches are refused.
+
+```js
+const status = await apidly.getSpendStatus();
+const limit = status.key.monthlyLimit;
+if (limit.known && limit.leftUsd !== null && limit.leftUsd < 5) {
+  throw new Error("Less than $5 left on this key");
+}
+```
 
 ## Safe retries
 
