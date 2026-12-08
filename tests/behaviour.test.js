@@ -3,7 +3,11 @@
 import { createServer } from "node:http";
 import { inspect } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { retryAfterSeconds } from "../src/errors.js";
+import {
+  isLimitError,
+  LIMIT_DOCS_URL,
+  retryAfterSeconds,
+} from "../src/errors.js";
 import {
   Apidly,
   ApidlyError,
@@ -136,6 +140,61 @@ describe("retries", () => {
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it.each([
+    [403, "key_limit_reached", "key"],
+    [403, "member_limit_reached", "member"],
+    [403, "budget_reached", "budget"],
+    [403, "hard_limit_reached", "spending"],
+    [402, "insufficient_balance", "balance"],
+  ])(
+    "never retries %i %s and explains the limit",
+    async (status, code, kind) => {
+      answer(json(status, { error: { code, message: "Refused" } }));
+      const { apidly, sleep } = client();
+      // A GET-style idempotent read path and a launch both must stop after one attempt.
+      const err = await apidly.servers
+        .create(/** @type {any} */ ({ planId: "p", image: "i" }), {
+          idempotencyKey: "k1",
+        })
+        .catch((/** @type {any} */ e) => e);
+      expect(seen).toHaveLength(1);
+      expect(sleep).not.toHaveBeenCalled();
+      expect(isLimitError(err)).toBe(true);
+      expect(err.isLimit).toBe(true);
+      expect(err.limitKind).toBe(kind);
+      expect(err.code).toBe(code);
+      expect(err.message).toContain("set outside the agent and the key");
+      expect(err.message).toContain("Do not retry");
+      expect(err.docsUrl).toBe(LIMIT_DOCS_URL);
+      expect(LIMIT_DOCS_URL).toContain("/docs/agent-errors-and-retries#");
+    }
+  );
+
+  it("does not flag other errors as limits and keeps a docsUrl the API sent", async () => {
+    answer(
+      json(403, {
+        error: { code: "forbidden", message: "No", docsUrl: "https://x/y" },
+      })
+    );
+    const { apidly } = client();
+    const err = await apidly.servers.list().catch((/** @type {any} */ e) => e);
+    expect(isLimitError(err)).toBe(false);
+    expect(err.limitKind).toBeNull();
+    expect(err.message).toBe("No");
+    expect(isLimitError(new Error("x"))).toBe(false);
+    answer(
+      json(403, {
+        error: {
+          code: "key_limit_reached",
+          message: "Over.",
+          docsUrl: "https://x/y",
+        },
+      })
+    );
+    const e2 = await apidly.servers.list().catch((/** @type {any} */ e) => e);
+    expect(e2.docsUrl).toBe("https://x/y");
+  });
+
   it("does not retry a bare POST action", async () => {
     answer(json(503, { error: { code: "no_capacity", message: "busy" } }));
     const { apidly } = client();
@@ -180,7 +239,7 @@ describe("error details", () => {
         {
           error: {
             code: "constraint_unavailable",
-            message: "No machine has 64 GB of RAM.",
+            message: "No host has 64 GB of RAM.",
             requestId: "req_9",
             unmet: ["minRamGb", "staticIp"],
           },
@@ -191,7 +250,7 @@ describe("error details", () => {
     const { apidly } = client();
     const err = await apidly.plans.list().catch((e) => e);
     expect(err.code).toBe("constraint_unavailable");
-    expect(err.message).toBe("No machine has 64 GB of RAM.");
+    expect(err.message).toBe("No host has 64 GB of RAM.");
     expect(err.requestId).toBe("req_9");
     expect(err.details).toEqual({ unmet: ["minRamGb", "staticIp"] });
   });
