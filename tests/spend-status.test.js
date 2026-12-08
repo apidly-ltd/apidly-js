@@ -142,6 +142,25 @@ describe("getSpendStatus", () => {
     });
   });
 
+  it("reads a missing budget field as unknown and an explicit null as no budget (r49)", async () => {
+    const missing = make({
+      "GET /api/v1/me": me({}),
+      "GET /api/v1/budget/status": { status: { month: "2026-12" } },
+    });
+    expect(
+      (await missing.c.getSpendStatus()).organization.monthlyBudget
+    ).toEqual({ known: false, reason: "the API did not report the budget" });
+    const none = make({
+      "GET /api/v1/me": me({}),
+      "GET /api/v1/budget/status": {
+        status: { month: "2026-12", budgetMicros: null, spentMicros: "5" },
+      },
+    });
+    expect(
+      (await none.c.getSpendStatus()).organization.monthlyBudget
+    ).toMatchObject({ known: true, limitUsd: null, leftUsd: null });
+  });
+
   it("passes other errors through", async () => {
     const { c } = make({
       "GET /api/v1/me": me({}),

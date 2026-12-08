@@ -12,6 +12,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 - Wording: host instead of machine in descriptions.
 - JSDoc: `quickstart([goal])` documents the goal as optional.
 - OpenAPI snapshot refreshed (endpoint monthly cap description).
+- `getSpendStatus()` reports the monthly budget as unknown (`known: false`) when the API leaves `budgetMicros` out; only an explicit null means no budget. OpenAPI snapshot refreshed (`review` on the 202 launch answer).
 
 ## [0.1.58] - 2026-12-04
 
