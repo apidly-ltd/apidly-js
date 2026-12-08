@@ -115,6 +115,26 @@ try {
 }
 ```
 
+## Spending limits
+
+`apidly.me()` returns the key's own limit and use (`key.monthlyLimitMicros`, `key.monthToDateMicros`, and the same for the member while spending limits are on for your organization). A person sets these limits; code using the key cannot raise them. Limits are checked about every minute; once a limit is reached, new launches are refused. A refusal is a decision for a person, so branch on it, report it and do not retry:
+
+```js
+import { isLimitError } from "@apidly/sdk";
+
+try {
+  await apidly.servers.create({ /* ... */ });
+} catch (e) {
+  if (isLimitError(e)) {
+    console.error(`Stopped: ${e.limitKind} limit reached. Ask a person.`); // "key", "member", "budget", "spending" or "balance"
+  } else {
+    throw e;
+  }
+}
+```
+
+The `api_key.limit_reached` webhook event tells your own systems the moment a key reaches its monthly limit (once per key and month); see the [webhook receiver example](https://github.com/apidly-ltd/apidly-examples/tree/main/22-webhook-limit-reached).
+
 ## Webhooks
 
 ```js
