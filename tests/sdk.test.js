@@ -483,7 +483,7 @@ describe("requests", () => {
     expect(calls[1].body.webTerminal).toBe(true);
   });
 
-  it("passes kind vm through when creating a full virtual machine", async () => {
+  it("passes kind vm through when creating a full VM", async () => {
     const { c, calls } = client(() => ({ body: {} }));
     await c.servers.create({
       planId: "p",
