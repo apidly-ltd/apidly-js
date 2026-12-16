@@ -97,6 +97,27 @@ describe("functions", () => {
     expect(err.code).toBe("no_worker");
   });
 
+  it("lists versions and rolls back with a random idempotency key", async () => {
+    const { c, calls } = make([
+      { body: { versions: [{ version: 2, active: true }] } },
+      { body: { function: { version: 3 } } },
+      { body: { function: { version: 4 } } },
+    ]);
+    const v = await c.functions.versions("double");
+    expect(v.versions[0].version).toBe(2);
+    expect(calls[0].method).toBe("GET");
+    expect(calls[0].url.pathname).toBe("/api/v1/functions/double/versions");
+    await c.functions.rollback("double", 1);
+    await c.functions.rollback("double", 1);
+    expect(calls[1].method).toBe("POST");
+    expect(calls[1].url.pathname).toBe("/api/v1/functions/double/rollback");
+    expect(calls[1].body).toEqual({ version: 1 });
+    expect(calls[1].headers["idempotency-key"]).not.toBe(
+      calls[2].headers["idempotency-key"]
+    );
+    await expect(c.functions.rollback("../servers", 1)).rejects.toThrow();
+  });
+
   it("refuses a name that would leave the path", async () => {
     const { c, calls } = make();
     await expect(c.functions.get("../servers")).rejects.toThrow();

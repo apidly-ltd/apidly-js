@@ -1137,3 +1137,15 @@ describe("capability gaps 2026-11-24 (second pass)", () => {
     ]);
   });
 });
+
+describe("notifications.markRead", () => {
+  it("sends no body for all, and `before` as the body for a cut-off", async () => {
+    const { c, calls } = client(() => ({ body: { ok: true } }));
+    await c.notifications.markRead();
+    await c.notifications.markRead({ before: "2026-03-14T09:30:00Z" });
+    expect(calls[0].body).toBeUndefined();
+    expect(calls[1].method).toBe("POST");
+    expect(calls[1].url.pathname).toBe("/api/v1/notifications/read");
+    expect(calls[1].body).toEqual({ before: "2026-03-14T09:30:00Z" });
+  });
+});

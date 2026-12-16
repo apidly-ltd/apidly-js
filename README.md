@@ -19,9 +19,9 @@ Install it from apidly.com (checksums and the version list are in the [SDK docs]
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-sdk-0.1.58.tgz
-grep -F apidly-sdk-0.1.58.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install ./apidly-sdk-0.1.58.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-sdk-0.1.70.tgz
+grep -F apidly-sdk-0.1.70.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install ./apidly-sdk-0.1.70.tgz
 ```
 
 ## Quick start
@@ -64,7 +64,7 @@ Create an API key in the console under **API keys**. The key's scope (`read`, `s
 | `activity` | `list`, `iter` |
 | `apiKeys` | `list`, `create`, `revoke` |
 | `webhooks` | `list`, `create`, `delete`, `listDeliveries` |
-| `groups` | `list`, `create`, `get`, `update`, `delete`, `pause`, `resume` |
+| `groups` | `list`, `create`, `get`, `update`, `delete`, `pause`, `resume`, `distributedEnv` |
 | `volumes`, `transfers` | `list`, `iter` (volumes also `offers`, `create`, `get`, `delete`; transfers also `start`, `get`, `cancel`) |
 | `referrals` | `get` |
 | `endpoints` | `list`, `create`, `get`, `update`, `delete`, `pause`, `resume`, `metrics`, `proxyGet`, `proxy`, `openai`, `openaiGet`, `listJobs`, `createJob`, `getJob`, `waitJob`, `cancelJob`, `retryJob`, `purgeJobs`, `health`, `listRequests` |
@@ -95,11 +95,11 @@ if (limit.known && limit.leftUsd !== null && limit.leftUsd < 5) {
 
 ## Safe retries
 
-Every operation that honours an `Idempotency-Key` (`servers.create`, `billing.topup`, `volumes.create`, `endpoints.create`, `templates.create`, `transfers.start`, `scheduledActions.create` and the other creates) sends one (a random one unless you pass `{ idempotencyKey }`), so the SDK can retry a failed attempt without running it twice. GET requests and idempotent calls are retried up to `maxRetries` (default 2) on 429, 500, 502, 503, 504 and network errors, with exponential backoff and jitter, honoring `retry-after`. A bare POST such as `servers.start` is never retried. The wait between attempts is at most 30 seconds: a `retry-after` longer than that is not waited out but thrown to you (`RateLimitError` with `retryAfter`), so you decide when to try again. Every attempt has its own timeout (`timeoutMs`, default 60 000; pass `{ timeoutMs }` or `{ signal }` as the last argument of any method to change it for one call). `{ maxRetries }` there changes the retry count for that call only. An answer cut off mid-way counts as a network error. `iter*` stops with an `ApidlyError` if the API ever hands back a cursor it already gave.
+Every operation that honours an `Idempotency-Key` (`servers.create`, `billing.topup`, `volumes.create`, `endpoints.create`, `templates.create`, `transfers.start`, `scheduledActions.create` and the other creates) sends one (a random one unless you pass `{ idempotencyKey }`), so the SDK can retry a failed attempt without running it twice. GET requests and idempotent calls are retried up to `maxRetries` (default 2) on 429, 500, 502, 503, 504 and network errors, with exponential backoff and jitter, honoring `retry-after`. A 409 `idempotency_in_progress` (an earlier attempt with the same key is still running on the server, for example after a timeout here) is waited out for its `retry-after` and repeated with the same key, so you get that attempt's answer. A bare POST such as `servers.start` is never retried. A create whose answer holds a secret shown only once (`apiKeys.create`, `apiKeys.rotate`, `webhooks.create`) is never replayed: a repeat with the same key throws `ConflictError` with `code` `already_done`. The key or webhook exists; find it with `apiKeys.list()` or `webhooks.list()`, and if the secret was lost revoke the key and create another, or rotate the webhook's secret. The wait between attempts is at most 30 seconds: a `retry-after` longer than that is not waited out but thrown to you (`RateLimitError` with `retryAfter`), so you decide when to try again. Every attempt has its own timeout (`timeoutMs`, default 60 000; pass `{ timeoutMs }` or `{ signal }` as the last argument of any method to change it for one call). `{ maxRetries }` there changes the retry count for that call only. An answer cut off mid-way counts as a network error. `iter*` stops with an `ApidlyError` if the API ever hands back a cursor it already gave.
 
 ## Errors
 
-Every error extends `ApidlyError`. HTTP failures are `ApiError` with `status`, `code` (stable; branch on it), `message`, `requestId`, `retryAfter`, `fields` (one `{ path, message }` per invalid field on validation errors, else `null`) and `docsUrl`:
+Every error extends `ApidlyError`. HTTP failures are `ApiError` with `status`, `code` (stable; branch on it), `message`, `requestId` (the `x-request-id` of the answer: quote it to support, and printing the error shows it), `retryAfter`, `fields` (one `{ path, message }` per invalid field on validation errors, else `null`) and `docsUrl`:
 
 | Class | When |
 | --- | --- |

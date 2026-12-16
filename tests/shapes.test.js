@@ -18,17 +18,22 @@ const ok = (path) =>
 /** Typedef name -> JSON pointer of its schema (a bare name is `/components/schemas/<name>`). */
 const EXACT = {
   TeamRole: "Role",
+  GroupDistributed: `${ok("/groups/{id}")}/properties/distributed`,
+  GroupDistributedNode: `${ok("/groups/{id}")}/properties/distributed/properties/nodes/items`,
   ServerEvent: "Event",
   GpuBenchmarkMetric:
     "/components/schemas/GpuBenchmark/properties/metrics/items",
   WebhookDelivery: `${ok("/webhooks/{id}/deliveries")}/properties/deliveries/items`,
   EndpointModelCache: "/components/schemas/Endpoint/properties/modelCache",
+  EndpointWarmupCheck: "/components/schemas/Endpoint/properties/warmupCheck",
   TopupBonus: `${ok("/billing/topup-bonus")}/properties/topupBonus`,
   BillingSummary: `${ok("/billing/summary")}/properties/summary`,
   PortableTemplate: ok("/templates/{id}/export"),
   OrgDefaults: `${ok("/organization/defaults")}/properties/defaults`,
   LaunchConstraints:
     "/paths/~1servers/post/requestBody/content/application~1json/schema/properties/constraints",
+  ReviewNotice:
+    "/paths/~1servers/post/responses/201/content/application~1json/schema/properties/review",
 };
 /** Shapes documented as a part of a larger object. */
 const SUBSET = {
@@ -193,6 +198,108 @@ describe("typedefs match the OpenAPI snapshot", () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it("a key the schema marks nullable admits null, and enums behind a $ref or in an array match", () => {
+    /** @type {Record<string, string>} */
+    const aliases = {};
+    for (const m of source.matchAll(/@typedef \{([^\n]+)\} (\w+)/g)) {
+      aliases[/** @type {string} */ (m[2])] = /** @type {string} */ (m[1]);
+    }
+    /** @param {any} s @returns {any} */
+    const deref = (s) => (s?.$ref ? deref(at(s.$ref.slice(1))) : (s ?? {}));
+    /** @param {any} s @returns {boolean} */
+    const nullable = (s) => {
+      const d = deref(s);
+      return (
+        d.type === "null" ||
+        (Array.isArray(d.type) && d.type.includes("null")) ||
+        (Array.isArray(d.enum) && d.enum.includes(null)) ||
+        [...(d.anyOf ?? []), ...(d.oneOf ?? [])].some(nullable)
+      );
+    };
+    /** @param {any} s @returns {string[] | null} */
+    const enumOf = (s) => {
+      const d = deref(s);
+      if (Array.isArray(d.enum)) {
+        return [
+          ...new Set(
+            d.enum.filter((/** @type {unknown} */ v) => v !== null).map(String)
+          ),
+        ].sort();
+      }
+      for (const part of [...(d.anyOf ?? []), ...(d.oneOf ?? [])]) {
+        const found = enumOf(part);
+        if (found) {
+          return found;
+        }
+      }
+      return null;
+    };
+    /** @type {Record<string, string>} */
+    const pointers = { ...SUBSET, ...EXACT };
+    /** @type {string[]} */
+    const problems = [];
+    for (const block of source.match(/\/\*\*[\s\S]*?\*\//g) ?? []) {
+      const name = block.match(/@typedef \{object\} (\w+)/)?.[1];
+      const pointer =
+        name &&
+        (pointers[name] ?? (spec.components.schemas[name] ? name : undefined));
+      if (!(name && pointer) || UNCHECKED.has(name)) {
+        continue;
+      }
+      const target = deref(at(pointer));
+      /** @type {Record<string, any>} */
+      const properties = { ...target.properties };
+      for (const k of ["allOf", "anyOf", "oneOf"]) {
+        for (const part of target[k] ?? []) {
+          Object.assign(properties, deref(part).properties);
+        }
+      }
+      for (const m of block.matchAll(
+        /@property \{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\} \[?(\w+)/g
+      )) {
+        const [, type = "", key = ""] = m;
+        const schema = properties[key];
+        if (!schema) {
+          continue;
+        }
+        // A named alias of literals counts as those literals (`WebhookEventType[]`, `ServerStatus | null`).
+        const expanded = type.replace(/\b[A-Z]\w*\b/g, (w) =>
+          aliases[w] && aliases[w] !== "object" ? aliases[w] : w
+        );
+        if (
+          nullable(schema) &&
+          !/\bnull\b|\bany\b|\bunknown\b|\?/.test(expanded)
+        ) {
+          problems.push(`${name}.${key}: the API may send null (${type})`);
+        }
+        const want = enumOf(schema) ?? enumOf(deref(schema).items);
+        const have = [
+          ...new Set([...expanded.matchAll(/"([^"]+)"/g)].map((x) => x[1])),
+        ].sort();
+        if (
+          want &&
+          have.length &&
+          JSON.stringify(have) !== JSON.stringify(want)
+        ) {
+          problems.push(`${name}.${key}: enum differs (${type})`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("WebhookEventType lists every event a subscription may name", () => {
+    const body =
+      spec.paths["/webhooks"].post.requestBody.content["application/json"]
+        .schema;
+    const want = [...body.properties.events.items.enum].sort();
+    const alias = source.match(/@typedef \{([^\n]+)\} WebhookEventType\b/)?.[1];
+    const have = [...(alias ?? "").matchAll(/"([^"]+)"/g)]
+      .map((x) => x[1])
+      .sort();
+    expect(have).toEqual(want);
   });
 
   it("every schema of the document has a typedef", () => {

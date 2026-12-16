@@ -11,10 +11,13 @@ import {
 import {
   Apidly,
   ApidlyError,
+  AuthenticationError,
+  ConflictError,
   ConnectionError,
   NotFoundError,
   RateLimitError,
   ServerError,
+  ValidationError,
 } from "../src/index.js";
 
 /** @typedef {{ method: string, url: string, headers: import("node:http").IncomingHttpHeaders, body: string }} Seen */
@@ -145,6 +148,7 @@ describe("retries", () => {
     [403, "member_limit_reached", "member"],
     [403, "budget_reached", "budget"],
     [403, "hard_limit_reached", "spending"],
+    [403, "child_limit_reached", "child"],
     [402, "insufficient_balance", "balance"],
   ])(
     "never retries %i %s and explains the limit",
@@ -153,9 +157,10 @@ describe("retries", () => {
       const { apidly, sleep } = client();
       // A GET-style idempotent read path and a launch both must stop after one attempt.
       const err = await apidly.servers
-        .create(/** @type {any} */ ({ planId: "p", image: "i" }), {
-          idempotencyKey: "k1",
-        })
+        .create(
+          { planId: "p", templateId: "t", label: "l", diskGb: 10 },
+          { idempotencyKey: "k1" }
+        )
         .catch((/** @type {any} */ e) => e);
       expect(seen).toHaveLength(1);
       expect(sleep).not.toHaveBeenCalled();
@@ -204,6 +209,23 @@ describe("retries", () => {
     expect(seen).toHaveLength(1);
   });
 
+  it("never retries a 429 on a write without an Idempotency-Key", async () => {
+    answer(
+      json(
+        429,
+        { error: { code: "rate_limited", message: "slow" } },
+        { "retry-after": "1" }
+      )
+    );
+    const { apidly, sleep } = client();
+    const err = await apidly.servers.start("srv_1").catch((e) => e);
+    expect(err).toBeInstanceOf(RateLimitError);
+    expect(err.retryAfter).toBe(1);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.headers["idempotency-key"]).toBeUndefined();
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it("returns a retry-after longer than 30 s to the caller instead of retrying early", async () => {
     answer(
       json(
@@ -216,6 +238,64 @@ describe("retries", () => {
     const err = await apidly.plans.list().catch((e) => e);
     expect(err).toBeInstanceOf(RateLimitError);
     expect(err.retryAfter).toBe(60);
+    expect(seen).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("waits out 409 idempotency_in_progress with the same key, then gets the first attempt's answer", async () => {
+    answer(
+      json(
+        409,
+        {
+          error: {
+            code: "idempotency_in_progress",
+            message:
+              "A request with this Idempotency-Key is still being processed.",
+          },
+        },
+        { "retry-after": "2" }
+      ),
+      json(200, { deployment: { id: "dep_1" }, server: null })
+    );
+    const { apidly, sleep } = client();
+    await apidly.servers.create({
+      planId: "pl_1",
+      templateId: "t",
+      label: "l",
+      diskGb: 20,
+    });
+    expect(seen).toHaveLength(2);
+    expect(seen[1]?.headers["idempotency-key"]).toBe(
+      seen[0]?.headers["idempotency-key"]
+    );
+    const waited = sleep.mock.calls[0]?.[0] ?? 0;
+    expect(waited).toBeGreaterThanOrEqual(2000);
+    expect(waited).toBeLessThanOrEqual(2600);
+  });
+
+  it("never retries 409 already_done (a secret-returning create that went through) and keeps the request id", async () => {
+    answer(
+      json(
+        409,
+        {
+          error: {
+            code: "already_done",
+            message:
+              "This request already went through and made a key whose secret is shown only once.",
+            requestId: "req_ad",
+          },
+        },
+        { "x-request-id": "req_ad" }
+      )
+    );
+    const { apidly, sleep } = client();
+    const err = await apidly.apiKeys
+      .create({ name: "ci" })
+      .catch((/** @type {any} */ e) => e);
+    expect(err).toBeInstanceOf(ConflictError);
+    expect(err.code).toBe("already_done");
+    expect(err.requestId).toBe("req_ad");
+    expect(String(err)).toContain("request req_ad");
     expect(seen).toHaveLength(1);
     expect(sleep).not.toHaveBeenCalled();
   });
@@ -441,6 +521,55 @@ describe("errors and secrets", () => {
     ]) {
       expect(text).not.toContain("SECRET123");
     }
+  });
+
+  it("a revoked or refused key (401) is not retried, and a printed error names code, status and request id", async () => {
+    answer(
+      json(
+        401,
+        {
+          error: {
+            code: "unauthenticated",
+            message: "This API key is not valid.",
+          },
+        },
+        {
+          "x-request-id": "req_401",
+          "www-authenticate": 'Bearer realm="apidly"',
+        }
+      )
+    );
+    const { apidly, sleep } = client();
+    const err = await apidly.servers.list().catch((e) => e);
+    expect(err).toBeInstanceOf(AuthenticationError);
+    expect(seen).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
+    // `message` stays the API's sentence; the printed forms add what support asks for.
+    expect(err.message).toBe("This API key is not valid.");
+    const printed =
+      "AuthenticationError: This API key is not valid. (unauthenticated, HTTP 401, request req_401)";
+    expect(String(err)).toBe(printed);
+    expect(err.stack.split("\n")[0]).toBe(printed);
+    expect(inspect(err)).toContain("request req_401");
+  });
+
+  it("a 400 invalid_json is a ValidationError and is not retried", async () => {
+    answer(
+      json(400, {
+        error: {
+          code: "invalid_json",
+          message: "The request body is not valid JSON.",
+          requestId: "req_400",
+        },
+      })
+    );
+    const { apidly, sleep } = client();
+    const err = await apidly.servers.list().catch((e) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect([err.code, err.requestId]).toEqual(["invalid_json", "req_400"]);
+    expect(String(err)).toContain("(invalid_json, HTTP 400, request req_400)");
+    expect(seen).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 
   it("a logged or serialised client does not show the key, which stays readable", () => {

@@ -3,6 +3,7 @@ import {
   Apidly,
   ConnectionError,
   NotFoundError,
+  RateLimitError,
   ServerError,
 } from "../src/index.js";
 
@@ -115,6 +116,34 @@ describe("endpoints.watchWorkers", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("waits the whole retry-after of a 429 before reconnecting, and returns a longer one to the caller", async () => {
+    const limited = (/** @type {string} */ after) =>
+      new Response(
+        JSON.stringify({
+          error: { code: "rate_limited", message: "Too many requests." },
+        }),
+        { status: 429, headers: { "retry-after": after } }
+      );
+    const ok = make([limited("20"), frame("snapshot", { workers: [] }, "a-1")]);
+    for await (const _ of ok.c.endpoints.watchWorkers("ep_1")) {
+      break;
+    }
+    expect(ok.sleeps).toHaveLength(1);
+    expect(ok.sleeps[0]).toBeGreaterThanOrEqual(20_000);
+    expect(ok.sleeps[0]).toBeLessThan(20_500);
+
+    const long = make([limited("90"), frame("snapshot", { workers: [] })]);
+    const err = await (async () => {
+      for await (const _ of long.c.endpoints.watchWorkers("ep_1")) {
+        // nothing
+      }
+    })().catch((e) => e);
+    expect(err).toBeInstanceOf(RateLimitError);
+    expect(err.retryAfter).toBe(90);
+    expect(long.calls).toHaveLength(1);
+    expect(long.sleeps).toEqual([]);
+  });
+
   it("retries a busy server and stops when the signal aborts", async () => {
     const ctl = new AbortController();
     const { c, calls } = make([
@@ -200,4 +229,83 @@ describe("endpoints.watchWorkers", () => {
     await expect(run).rejects.toBeInstanceOf(ConnectionError);
     expect(signals).toHaveLength(5);
   }, 5000);
+
+  it("reconnects with Last-Event-ID when an open stream goes silent", async () => {
+    /** @type {any[]} */
+    const calls = [];
+    const enc = new TextEncoder();
+    const c = new Apidly({
+      apiKey: "k",
+      baseUrl: "https://t.test",
+      timeoutMs: 30,
+      fetch: /** @type {typeof globalThis.fetch} */ (
+        /** @type {unknown} */ (
+          async (/** @type {any} */ _url, /** @type {any} */ init) => {
+            calls.push(init.headers);
+            const first = calls.length === 1;
+            const body = new ReadableStream({
+              start(ctrl) {
+                ctrl.enqueue(
+                  enc.encode(
+                    frame("snapshot", { workers: [w()] }, first ? "a-1" : "b-1")
+                  )
+                );
+                if (first) {
+                  // Half-open: nothing more arrives, and only the abort ends it.
+                  init.signal.addEventListener("abort", () =>
+                    ctrl.error(init.signal.reason)
+                  );
+                }
+              },
+            });
+            return new Response(body, { status: 200 });
+          }
+        )
+      ),
+      sleep: async () => undefined,
+    });
+    const got = [];
+    for await (const ev of c.endpoints.watchWorkers("ep_1")) {
+      got.push(ev);
+      if (got.length === 2) {
+        break;
+      }
+    }
+    expect(calls).toHaveLength(2);
+    expect(calls[1]["last-event-id"]).toBe("a-1");
+  }, 5000);
+});
+
+describe("abort during a backoff wait", () => {
+  const mk = (/** @type {() => Response} */ answer) =>
+    new Apidly({
+      apiKey: "k",
+      baseUrl: "https://t.test",
+      maxRetries: 3,
+      fetch: /** @type {any} */ (async () => answer()),
+      // a wait that never ends on its own
+      sleep: () => new Promise(() => undefined),
+    });
+
+  it("request retry wait: abort wins and rejects with signal.reason", async () => {
+    const c = mk(() => new Response("{}", { status: 503 }));
+    const ctl = new AbortController();
+    const reason = new Error("stop");
+    const p = c.endpoints.list({ signal: ctl.signal });
+    setTimeout(() => ctl.abort(reason), 20);
+    await expect(p).rejects.toBe(reason);
+  });
+
+  it("watchWorkers wait: returns when aborted", async () => {
+    const c = mk(() => new Response("{}", { status: 503 }));
+    const ctl = new AbortController();
+    setTimeout(() => ctl.abort(), 20);
+    const seen = [];
+    for await (const ev of c.endpoints.watchWorkers("ep_1", {
+      signal: ctl.signal,
+    })) {
+      seen.push(ev);
+    }
+    expect(seen).toEqual([]);
+  });
 });
