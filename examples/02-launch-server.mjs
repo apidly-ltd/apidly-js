@@ -25,9 +25,16 @@ if (!server) {
   process.exit(0);
 }
 
-// 3. Wait until it runs.
+// 3. Wait until it runs, but not forever: a server that ends up in another final state
+// (error, interrupted, destroyed) never gets there, and one still waiting after 15 minutes is billed.
 let current = server;
+const deadline = Date.now() + 15 * 60_000;
 while (current.status !== "running") {
+  if (["error", "interrupted", "destroyed"].includes(current.status) || Date.now() > deadline) {
+    console.error("server did not start, status:", current.status, "- deleting it so it stops costing money");
+    await apidly.servers.delete(server.id);
+    process.exit(1);
+  }
   await new Promise((r) => setTimeout(r, 10_000));
   ({ server: current } = await apidly.servers.get(server.id));
   console.log("status:", current.status);
